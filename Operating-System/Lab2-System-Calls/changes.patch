@@ -1,0 +1,519 @@
+diff --git a/kernel/proc.c b/kernel/proc.c
+index 130d9ce..c59bb62 100644
+--- a/kernel/proc.c
++++ b/kernel/proc.c
+@@ -124,7 +124,6 @@ allocproc(void)
+ found:
+   p->pid = allocpid();
+   p->state = USED;
+-
+   // Allocate a trapframe page.
+   if((p->trapframe = (struct trapframe *)kalloc()) == 0){
+     freeproc(p);
+@@ -310,6 +309,12 @@ fork(void)
+ 
+   safestrcpy(np->name, p->name, sizeof(p->name));
+ 
++  if (p->follow_forks) {  
++    np->follow_forks = 1;
++    safestrcpy(np->traced_syscalls, p->traced_syscalls, sizeof(p->traced_syscalls));
++    //printf("np:%s np_ff:%d p:%s in fork()\n",np->traced_syscalls, np->follow_forks, p->traced_syscalls);
++  }  
++
+   pid = np->pid;
+ 
+   release(&np->lock);
+diff --git a/kernel/proc.h b/kernel/proc.h
+index edf15e3..5257eae 100644
+--- a/kernel/proc.h
++++ b/kernel/proc.h
+@@ -106,4 +106,6 @@ struct proc {
+   char name[16];               // Process name (debugging)
+ 
+   // TODO: Add fields here if necessary
++  char traced_syscalls[128];
++  int follow_forks;
+ };
+diff --git a/kernel/syscall.c b/kernel/syscall.c
+index ed65409..dd3b667 100644
+--- a/kernel/syscall.c
++++ b/kernel/syscall.c
+@@ -101,6 +101,7 @@ extern uint64 sys_unlink(void);
+ extern uint64 sys_link(void);
+ extern uint64 sys_mkdir(void);
+ extern uint64 sys_close(void);
++extern uint64 sys_etrace(void);
+ 
+ // An array mapping syscall numbers from syscall.h
+ // to the function that handles the system call.
+@@ -126,8 +127,305 @@ static uint64 (*syscalls[])(void) = {
+ [SYS_link]    sys_link,
+ [SYS_mkdir]   sys_mkdir,
+ [SYS_close]   sys_close,
++[SYS_etrace]  sys_etrace,
+ };
+ 
++char* syscall_name_array[] = 
++{
++"unknown",//0
++"fork",
++"exit",
++"wait",
++"pipe",
++"read",
++"kill",
++"exec",
++"fstat",
++"chdir",
++"dup",
++"getpid",
++"sbrk",
++"sleep",
++"uptime",
++"open",
++"write",
++"mknod",
++"unlink",
++"link",
++"mkdir",
++"close",
++"etrace"
++};
++
++int syscall_array[23];//use an array to represent which syscall will be traced
++
++void reset_array(){
++  for(int i = 0; i < 23; i++){
++    syscall_array[i] = 0;
++  }
++}
++
++int mystrlen(char* s){
++  int i = 0;
++  while(s[i] != '\0'){
++    i++;
++  }
++  return i;
++}
++
++int mystrcmp(char* s1, char* s2){
++  if(mystrlen(s1) != mystrlen(s2)){
++    return 1;
++  }
++  else{
++    for(int i = 0; i < mystrlen(s1); i++){
++      if(s1[i] != s2[i]){
++        return 1;
++      }
++    }
++    return 0;
++  }
++}
++
++int syscall_name_to_arr_idx(char buf[8]){
++  if(mystrcmp(buf, "fork") == 0){
++    return SYS_fork;//1
++  }
++  else if(mystrcmp(buf, "exit") == 0){
++    return SYS_exit;//2
++  }
++  else if(mystrcmp(buf, "wait") == 0){
++    return SYS_wait;//3
++  }
++  else if(mystrcmp(buf, "pipe") == 0){
++    return SYS_pipe;//4
++  }
++  else if(mystrcmp(buf, "read") == 0){
++    return SYS_read;//5
++  }
++  else if(mystrcmp(buf, "kill") == 0){
++    return SYS_kill;//6
++  }
++  else if(mystrcmp(buf, "exec") == 0){
++    return SYS_exec;//7
++  }
++  else if(mystrcmp(buf, "fstat") == 0){
++    return SYS_fstat;//8
++  }
++  else if(mystrcmp(buf, "chdir") == 0){
++    return SYS_chdir;//9
++  }
++  else if(mystrcmp(buf, "dup") == 0){
++    return SYS_dup;//10
++  }
++  else if(mystrcmp(buf, "getpid") == 0){
++    return SYS_getpid;//11
++  }
++  else if(mystrcmp(buf, "sbrk") == 0){
++    return SYS_sbrk;//12
++  }
++  else if(mystrcmp(buf, "sleep") == 0){
++    return SYS_sleep;//13
++  }
++  else if(mystrcmp(buf, "uptime") == 0){
++    return SYS_uptime;//14
++  }
++  else if(mystrcmp(buf, "open") == 0){
++    return SYS_open;//15
++  }
++  else if(mystrcmp(buf, "write") == 0){
++    return SYS_write;//16
++  }
++  else if(mystrcmp(buf, "mknod") == 0){
++    return SYS_mknod;//17
++  }
++  else if(mystrcmp(buf, "unlink") == 0){
++    return SYS_unlink;//18
++  }
++  else if(mystrcmp(buf, "link") == 0){
++    return SYS_link;//19
++  }
++  else if(mystrcmp(buf, "mkdir") == 0){
++    return SYS_mkdir;//20
++  }
++  else if(mystrcmp(buf, "close") == 0){
++    return SYS_close;//21
++  }
++  else if(mystrcmp(buf, "etrace") == 0){
++    return SYS_etrace;//22
++  }
++  return 0;
++}
++
++void set_traced_syscall(char* traced_syscalls){
++  //printf("traced_syscall = %s\n", traced_syscalls);
++  if(mystrcmp(traced_syscalls, "all") == 0){
++    for(int i = 1; i <= 22; i++){
++      syscall_array[i] = 1;
++    }
++    return;
++  }
++  char buf[8]; 
++  for(int i = 0; i < 8; i++){
++    buf[i] = '\0';
++  }
++  int idx = 0;
++  int len = mystrlen(traced_syscalls);
++  for(int i = 0; i <= len; i++){
++    if(traced_syscalls[i] != ',' && traced_syscalls[i] != '\0'){
++      //copy to buf
++      buf[idx] = traced_syscalls[i];
++      idx++;
++      if(idx >= 8){
++        //input is a long illegal str, ignore it
++        return;
++      }
++    }
++    else{// == ',' or '\0'
++      //set array
++      buf[idx] = '\0';
++      int arr_idx = syscall_name_to_arr_idx(buf);
++      syscall_array[arr_idx] = 1;
++      //clear buf
++      for(int j = 0; j < 8; j++){
++        buf[j] = '\0';
++      }
++      //reset idx
++      idx = 0;
++    }
++  }
++}
++
++/* formats of args
++int fork(void); √
++int exit(int) __attribute__((noreturn)); √
++int wait(int*); √
++int pipe(int*); √
++int write(int, const void*, int);  √
++int read(int, void*, int); √
++int close(int); √
++int kill(int); √
++int exec(const char*, char**); √
++int open(const char*, int); √
++int mknod(const char*, short, short); √
++int unlink(const char*); √
++int fstat(int fd, struct stat*); √
++int link(const char*, const char*); √
++int mkdir(const char*); √
++int chdir(const char*); √
++int dup(int); √
++int getpid(void);  √
++char* sbrk(int); √
++int sleep(int); √
++int uptime(void);  √
++int etrace(char* syscall_name, int follow_forks);
++*/
++
++void print_string(const char* string){
++  printf("\"");
++  if(mystrlen((char*)string) > MAX_STR_P){
++    //print only MAX_STR_P chars
++    char st[MAX_STR_P + 1];
++    for(int i = 0; i < MAX_STR_P; i++){
++      st[i] = string[i];
++    }
++    st[MAX_STR_P] = '\0';
++    printf("%s", st);
++  }
++  else{
++    printf("%s", string);
++  }
++  printf("\"");
++  if(mystrlen((char*)string) > MAX_STR_P){
++    //print ..., 
++    printf("..., ");
++  }
++  else{
++    printf(", ");
++  }
++}
++
++void print_args(struct proc* p, char* syscall_name){
++  printf("(");
++  if(mystrcmp(syscall_name, "fork") == 0
++    ||mystrcmp(syscall_name, "getpid") == 0
++    ||mystrcmp(syscall_name, "uptime") == 0){
++    ;
++  }
++  else if(mystrcmp(syscall_name, "exit") == 0
++    ||mystrcmp(syscall_name, "close") == 0
++    ||mystrcmp(syscall_name, "kill") == 0
++    ||mystrcmp(syscall_name, "dup") == 0
++    ||mystrcmp(syscall_name, "sbrk") == 0
++    ||mystrcmp(syscall_name, "sleep") == 0){
++    printf("%ld", p->trapframe->a0);
++  }
++  else if(mystrcmp(syscall_name, "wait") == 0
++    ||mystrcmp(syscall_name, "pipe") == 0){
++      printf("0x%lx", p->trapframe->a0);
++  }
++  else if(mystrcmp(syscall_name, "write") == 0
++  ||mystrcmp(syscall_name, "read") == 0){
++    printf("%ld, 0x%lx, %ld",p->trapframe->a0, p->trapframe->a1, p->trapframe->a2);
++  }
++  else if(mystrcmp(syscall_name, "exec") == 0){
++    /*char buf[128];
++    if(fetchstr(p->trapframe->a0, buf, sizeof(buf)) < 0){
++      printf("error happens when exec fetchstr\n");
++    }
++    print_string(buf);*/
++    //printf("ptr in kernel space = %p\n", (char*)p->trapframe->a0);
++    //print_string(p->name);
++    //uint64* arg;
++    
++  }
++  else if(mystrcmp(syscall_name, "open") == 0){
++    char buf[128];
++    fetchstr(p->trapframe->a0, buf, sizeof(buf));
++    print_string(buf);
++    printf("%ld", p->trapframe->a1);
++  }
++  else if(mystrcmp(syscall_name, "mknod") == 0){
++    char buf[128];
++    fetchstr(p->trapframe->a0, buf, sizeof(buf));
++    print_string(buf);
++    printf("%ld", p->trapframe->a1);
++    printf("%ld", p->trapframe->a2);
++  }
++  else if(mystrcmp(syscall_name, "mkdir") == 0
++  ||mystrcmp(syscall_name, "chdir") == 0
++  ||mystrcmp(syscall_name, "unlink") == 0){
++    char buf[128];
++    fetchstr(p->trapframe->a0, buf, sizeof(buf));
++    print_string(buf);
++  }
++  else if(mystrcmp(syscall_name, "fstat") == 0){
++    printf("%ld", p->trapframe->a0);
++    printf("0x%lx", p->trapframe->a1);
++  }
++  else if(mystrcmp(syscall_name, "link") == 0){
++    char buf[128];
++    fetchstr(p->trapframe->a0, buf, sizeof(buf));
++    print_string(buf);
++    char buf1[128];
++    fetchstr(p->trapframe->a1, buf1, sizeof(buf1));
++    print_string(buf1);
++  }
++  else if(mystrcmp(syscall_name, "etrace") == 0){
++    if(p->trapframe->a0 == 0){
++      printf("0, ");
++    }
++    else{
++      char buf[128];
++      fetchstr(p->trapframe->a0, buf, sizeof(buf));
++      print_string(buf);
++    }
++    printf("%ld", p->trapframe->a1);
++  }
++  printf(")");
++}
++
++
+ void
+ syscall(void)
+ {
+@@ -138,7 +436,56 @@ syscall(void)
+   if(num > 0 && num < NELEM(syscalls) && syscalls[num]) {
+     // Use num to lookup the system call function for num, call it,
+     // and store its return value in p->trapframe->a0
+-    p->trapframe->a0 = syscalls[num]();
++    if(num == SYS_exit){//special handle exit without return_value before calling exit
++      if(syscall_array[num] == 1){
++        //trace exit
++        printf("%d: syscall %s", p->pid, syscall_name_array[num]);
++        print_args(p, syscall_name_array[num]);
++        printf(" -> ?\n");
++      }
++      if(!p->follow_forks || p->parent->pid == 2)
++      reset_array();
++    }
++    else if(num == SYS_exec){
++      //TODO: use argaddr to get params of exec
++      if(syscall_array[num] == 1 && (p->follow_forks == 1 || p->parent->pid == 2)){
++        printf("%d: syscall %s", p->pid, syscall_name_array[num]);
++        printf("(");
++        char buf[128];
++        argstr(0, buf, sizeof(buf));
++        print_string(buf);
++        uint64 address;
++        argaddr(1, &address);
++        printf("0x%lx", address);
++        printf(")");
++        printf(" -> ");
++      }
++    }
++    uint64 ret = syscalls[num]();
++    if(num == SYS_etrace){
++      //printf("p->traced_syscalls in syscall = %s\n", p->traced_syscalls);
++      if(syscall_array[num] == 1 && (p->follow_forks == 1 || p->parent->pid == 2)){
++        //print first
++        printf("%d: syscall %s", p->pid, syscall_name_array[num]);
++        print_args(p, syscall_name_array[num]);
++        printf(" -> ");
++        printf("%ld\n", ret);
++      }
++      set_traced_syscall(p->traced_syscalls);
++    }
++    else{
++      //other syscalls
++      if(syscall_array[num] == 1 && (p->follow_forks == 1 || p->parent->pid == 2)){
++        //printf("parent pid of pro %d is %d\n",p->pid, p->parent->pid);
++        if(num != SYS_exec){
++          printf("%d: syscall %s", p->pid, syscall_name_array[num]);
++          print_args(p, syscall_name_array[num]);
++          printf(" -> ");
++        }
++        printf("%ld\n", ret);
++      }
++    }
++    p->trapframe->a0 = ret;
+   } else {
+     printf("%d %s: unknown sys call %d\n",
+             p->pid, p->name, num);
+diff --git a/kernel/syscall.h b/kernel/syscall.h
+index bc5f356..2d290ed 100644
+--- a/kernel/syscall.h
++++ b/kernel/syscall.h
+@@ -20,3 +20,4 @@
+ #define SYS_link   19
+ #define SYS_mkdir  20
+ #define SYS_close  21
++#define SYS_etrace 22
+\ No newline at end of file
+diff --git a/kernel/sysproc.c b/kernel/sysproc.c
+index 198f6bd..39bfd84 100644
+--- a/kernel/sysproc.c
++++ b/kernel/sysproc.c
+@@ -6,6 +6,7 @@
+ #include "spinlock.h"
+ #include "proc.h"
+ 
++
+ uint64
+ sys_exit(void)
+ {
+@@ -96,5 +97,36 @@ uint64
+ sys_etrace(void)
+ {
+   // TODO: Implement syscall etrace here
++  //printf("sys_etrace is called\n");
++
++  char* syscall_name; 
++  argaddr(0, (uint64 *)&syscall_name);// check whether we should trace all syscalls
++
++  struct proc* p = myproc();
++
++  if(syscall_name == 0){
++    //printf("we will trace all syscalls here\n");
++    int follow_forks;
++    argint(1, &follow_forks);
++    p->follow_forks = follow_forks;
++    p->traced_syscalls[0] = 'a';
++    p->traced_syscalls[1] = 'l';
++    p->traced_syscalls[2] = 'l';
++    p->traced_syscalls[3] = '\0';
++  }
++  else{
++    char syscall_name[128];
++    int length;  
++    length = argstr(0, syscall_name, sizeof(syscall_name)); 
++    //printf("length = %d\n", length); 
++    for(int i = 0; i < length; i++){
++      p->traced_syscalls[i] = syscall_name[i];
++    }
++    p->traced_syscalls[length] = '\0';
++    //printf("pts in sysproc.c = %s\n", p->traced_syscalls);
++    int follow_forks;
++    argint(1, &follow_forks);
++    p->follow_forks = follow_forks;
++  }
+   return 0;
+ }
+diff --git a/user/strace.c b/user/strace.c
+index 8eb8c02..6ac88c5 100644
+--- a/user/strace.c
++++ b/user/strace.c
+@@ -66,8 +66,10 @@ main(int argc, char *argv[])
+ 
+   int ret = 0;
+   if (syscall_name[0]) {
++    //fprintf(1, "syscall_name in strace.c = %s\n",syscall_name);
+     ret = etrace(syscall_name, follow_forks);
+   } else {
++    //fprintf(1, "else syscall_name in strace.c = %s\n",syscall_name);
+     ret = etrace(0, follow_forks);
+   }
+   if (ret < 0) {
+@@ -78,7 +80,7 @@ main(int argc, char *argv[])
+   for(int j=i; j < argc && j < MAXARG; j++){
+     nargv[j-i] = argv[j];
+   }
+-
++  //printf("nargv of exec = 0x%lx\n", (uint64)nargv);
+   ret = exec(nargv[0], nargv);
+   if (ret < 0) {
+     fprintf(2, "exec %s failed\n", nargv[0]);
+diff --git a/user/user.h b/user/user.h
+index f16fe27..4a87c65 100644
+--- a/user/user.h
++++ b/user/user.h
+@@ -22,6 +22,8 @@ int getpid(void);
+ char* sbrk(int);
+ int sleep(int);
+ int uptime(void);
++//declare etrace syscall
++int etrace(char* syscall_name, int follow_forks);
+ 
+ // ulib.c
+ int stat(const char*, struct stat*);
+diff --git a/user/usys.pl b/user/usys.pl
+old mode 100755
+new mode 100644
+index 01e426e..99f4159
+--- a/user/usys.pl
++++ b/user/usys.pl
+@@ -36,3 +36,4 @@ entry("getpid");
+ entry("sbrk");
+ entry("sleep");
+ entry("uptime");
++entry("etrace"); # add this to gen etrace in usys.S

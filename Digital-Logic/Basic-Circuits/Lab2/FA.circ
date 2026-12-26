@@ -1,0 +1,234 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<project source="2.16.1.4.exe" version="1.0">
+This file is intended to be loaded by Logisim http://logisim.altervista.org
+<lib desc="#Wiring" name="0">
+    <tool name="Constant">
+      <a name="facing" val="west"/>
+      <a name="value" val="0x0"/>
+    </tool>
+  </lib>
+  <lib desc="#Gates" name="1">
+    <tool name="XOR Gate">
+      <a name="facing" val="north"/>
+    </tool>
+  </lib>
+  <lib desc="#TTL" name="2"/>
+  <lib desc="#Plexers" name="3"/>
+  <lib desc="#Arithmetic" name="4"/>
+  <lib desc="#Memory" name="5">
+    <tool name="ROM">
+      <a name="contents">addr/data: 8 8
+0
+</a>
+    </tool>
+  </lib>
+  <lib desc="#I/O" name="6"/>
+  <lib desc="#Base" name="7">
+    <tool name="Text Tool">
+      <a name="text" val=""/>
+      <a name="font" val="Dialog plain 12"/>
+      <a name="color" val="#000000"/>
+      <a name="halign" val="center"/>
+      <a name="valign" val="base"/>
+    </tool>
+  </lib>
+  <main name="FA"/>
+  <options>
+    <a name="gateUndefined" val="ignore"/>
+    <a name="simlimit" val="1000"/>
+    <a name="simrand" val="0"/>
+  </options>
+  <mappings>
+    <tool lib="7" map="Button2" name="Poke Tool"/>
+    <tool lib="7" map="Button3" name="Menu Tool"/>
+    <tool lib="7" map="Ctrl Button1" name="Menu Tool"/>
+  </mappings>
+  <toolbar>
+    <tool lib="7" name="Poke Tool"/>
+    <tool lib="7" name="Edit Tool"/>
+    <sep/>
+    <tool lib="7" name="Text Tool">
+      <a name="text" val=""/>
+      <a name="font" val="Dialog plain 12"/>
+      <a name="color" val="#000000"/>
+      <a name="halign" val="center"/>
+      <a name="valign" val="base"/>
+    </tool>
+    <tool lib="0" name="Pin">
+      <a name="width" val="4"/>
+      <a name="tristate" val="false"/>
+    </tool>
+    <tool lib="0" name="Pin">
+      <a name="facing" val="west"/>
+      <a name="output" val="true"/>
+    </tool>
+    <tool lib="1" name="NOT Gate"/>
+    <tool lib="1" name="AND Gate">
+      <a name="facing" val="north"/>
+    </tool>
+    <tool lib="1" name="OR Gate">
+      <a name="facing" val="west"/>
+      <a name="inputs" val="3"/>
+    </tool>
+  </toolbar>
+  <circuit name="FA">
+    <a name="circuit" val="FA"/>
+    <a name="clabel" val=""/>
+    <a name="clabelup" val="east"/>
+    <a name="clabelfont" val="Dialog plain 12"/>
+    <a name="clabelcolor" val="#000000"/>
+    <wire from="(390,180)" to="(400,180)"/>
+    <wire from="(620,120)" to="(620,140)"/>
+    <wire from="(630,180)" to="(630,200)"/>
+    <wire from="(610,260)" to="(680,260)"/>
+    <wire from="(610,180)" to="(610,260)"/>
+    <wire from="(450,240)" to="(450,290)"/>
+    <wire from="(620,290)" to="(620,300)"/>
+    <wire from="(620,240)" to="(620,290)"/>
+    <wire from="(490,240)" to="(490,290)"/>
+    <wire from="(490,290)" to="(620,290)"/>
+    <wire from="(450,290)" to="(490,290)"/>
+    <wire from="(510,240)" to="(510,260)"/>
+    <wire from="(550,240)" to="(550,260)"/>
+    <wire from="(550,260)" to="(610,260)"/>
+    <wire from="(510,260)" to="(550,260)"/>
+    <wire from="(530,240)" to="(530,280)"/>
+    <wire from="(530,280)" to="(640,280)"/>
+    <wire from="(640,240)" to="(640,280)"/>
+    <wire from="(640,280)" to="(640,300)"/>
+    <wire from="(470,280)" to="(530,280)"/>
+    <wire from="(470,240)" to="(470,280)"/>
+    <wire from="(460,190)" to="(460,210)"/>
+    <wire from="(430,190)" to="(460,190)"/>
+    <wire from="(500,180)" to="(500,210)"/>
+    <wire from="(430,180)" to="(500,180)"/>
+    <wire from="(540,170)" to="(540,210)"/>
+    <wire from="(430,170)" to="(540,170)"/>
+    <comp lib="0" loc="(640,300)" name="Pin">
+      <a name="facing" val="north"/>
+      <a name="tristate" val="false"/>
+      <a name="label" val="B"/>
+      <a name="labelloc" val="south"/>
+    </comp>
+    <comp lib="0" loc="(620,300)" name="Pin">
+      <a name="facing" val="north"/>
+      <a name="tristate" val="false"/>
+      <a name="label" val="A"/>
+      <a name="labelloc" val="south"/>
+    </comp>
+    <comp lib="1" loc="(460,210)" name="AND Gate">
+      <a name="facing" val="north"/>
+    </comp>
+    <comp lib="0" loc="(620,120)" name="Pin">
+      <a name="facing" val="south"/>
+      <a name="output" val="true"/>
+      <a name="label" val="F"/>
+    </comp>
+    <comp lib="1" loc="(630,200)" name="XOR Gate">
+      <a name="facing" val="north"/>
+    </comp>
+    <comp lib="1" loc="(400,180)" name="OR Gate">
+      <a name="facing" val="west"/>
+      <a name="inputs" val="3"/>
+    </comp>
+    <comp lib="0" loc="(390,180)" name="Pin">
+      <a name="output" val="true"/>
+      <a name="label" val="COUT"/>
+    </comp>
+    <comp lib="0" loc="(680,260)" name="Pin">
+      <a name="facing" val="west"/>
+      <a name="tristate" val="false"/>
+      <a name="label" val="CIN"/>
+    </comp>
+    <comp lib="1" loc="(620,140)" name="XOR Gate">
+      <a name="facing" val="north"/>
+    </comp>
+    <comp lib="1" loc="(540,210)" name="AND Gate">
+      <a name="facing" val="north"/>
+    </comp>
+    <comp lib="1" loc="(500,210)" name="AND Gate">
+      <a name="facing" val="north"/>
+    </comp>
+  </circuit>
+  <circuit name="4-FA">
+    <a name="circuit" val="4-FA"/>
+    <a name="clabel" val=""/>
+    <a name="clabelup" val="east"/>
+    <a name="clabelfont" val="Dialog plain 12"/>
+    <a name="clabelcolor" val="#000000"/>
+    <wire from="(650,410)" to="(650,450)"/>
+    <wire from="(650,450)" to="(660,450)"/>
+    <wire from="(480,580)" to="(480,680)"/>
+    <wire from="(480,680)" to="(530,680)"/>
+    <wire from="(450,680)" to="(480,680)"/>
+    <wire from="(880,570)" to="(880,700)"/>
+    <wire from="(880,700)" to="(920,700)"/>
+    <wire from="(870,700)" to="(880,700)"/>
+    <wire from="(790,600)" to="(820,600)"/>
+    <wire from="(730,600)" to="(760,600)"/>
+    <wire from="(670,600)" to="(700,600)"/>
+    <wire from="(620,600)" to="(640,600)"/>
+    <wire from="(600,520)" to="(600,590)"/>
+    <wire from="(600,520)" to="(670,520)"/>
+    <wire from="(670,470)" to="(670,520)"/>
+    <wire from="(650,530)" to="(650,590)"/>
+    <wire from="(680,470)" to="(680,530)"/>
+    <wire from="(650,530)" to="(680,530)"/>
+    <wire from="(690,530)" to="(710,530)"/>
+    <wire from="(710,530)" to="(710,590)"/>
+    <wire from="(690,470)" to="(690,530)"/>
+    <wire from="(770,520)" to="(770,590)"/>
+    <wire from="(700,520)" to="(770,520)"/>
+    <wire from="(700,470)" to="(700,520)"/>
+    <wire from="(870,680)" to="(870,700)"/>
+    <wire from="(780,640)" to="(850,640)"/>
+    <wire from="(780,620)" to="(780,640)"/>
+    <wire from="(770,620)" to="(770,640)"/>
+    <wire from="(550,640)" to="(770,640)"/>
+    <wire from="(710,620)" to="(710,650)"/>
+    <wire from="(550,650)" to="(710,650)"/>
+    <wire from="(720,620)" to="(720,650)"/>
+    <wire from="(720,650)" to="(850,650)"/>
+    <wire from="(660,620)" to="(660,660)"/>
+    <wire from="(660,660)" to="(850,660)"/>
+    <wire from="(650,620)" to="(650,660)"/>
+    <wire from="(550,660)" to="(650,660)"/>
+    <wire from="(610,620)" to="(610,670)"/>
+    <wire from="(610,670)" to="(850,670)"/>
+    <wire from="(550,670)" to="(600,670)"/>
+    <wire from="(600,620)" to="(600,670)"/>
+    <wire from="(550,600)" to="(590,600)"/>
+    <comp loc="(670,600)" name="FA"/>
+    <comp loc="(730,600)" name="FA"/>
+    <comp lib="0" loc="(660,450)" name="Splitter">
+      <a name="facing" val="south"/>
+    </comp>
+    <comp lib="0" loc="(820,600)" name="Constant">
+      <a name="facing" val="west"/>
+      <a name="value" val="0x0"/>
+    </comp>
+    <comp lib="0" loc="(870,680)" name="Splitter">
+      <a name="facing" val="west"/>
+      <a name="appear" val="right"/>
+    </comp>
+    <comp lib="6" loc="(880,570)" name="Hex Digit Display"/>
+    <comp lib="0" loc="(920,700)" name="Pin">
+      <a name="facing" val="west"/>
+      <a name="width" val="4"/>
+      <a name="tristate" val="false"/>
+    </comp>
+    <comp lib="0" loc="(450,680)" name="Pin">
+      <a name="width" val="4"/>
+      <a name="tristate" val="false"/>
+    </comp>
+    <comp lib="6" loc="(480,580)" name="Hex Digit Display"/>
+    <comp loc="(790,600)" name="FA"/>
+    <comp loc="(620,600)" name="FA"/>
+    <comp lib="0" loc="(550,600)" name="Pin">
+      <a name="output" val="true"/>
+      <a name="label" val="C"/>
+    </comp>
+    <comp lib="0" loc="(530,680)" name="Splitter"/>
+    <comp lib="6" loc="(650,410)" name="Hex Digit Display"/>
+  </circuit>
+</project>
